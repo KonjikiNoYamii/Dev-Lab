@@ -1,8 +1,10 @@
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { Zap, Loader2 } from 'lucide-react'
+import { useAuth } from '../api/auth'
 
 export default function Login() {
+  const { login } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -19,11 +21,13 @@ export default function Login() {
     const res = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
       body: JSON.stringify({ email, password }),
     })
+    const data = await res.json()
     setSubmitting(false)
-    if (res.ok) navigate('/dashboard')
-    else { const d = await res.json(); setError(d.error) }
+    if (res.ok) { login(data.user); navigate('/dashboard') }
+    else { setError(data.error) }
   }
 
   return (

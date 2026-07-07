@@ -1,15 +1,37 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, createElement } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../api/auth'
 import { useTheme } from '../hooks/useTheme'
 import { api } from '../api/auth'
-import { Zap, ArrowLeft, Star, Trophy, Flame, Award, CheckCircle, BookOpen, Terminal, FileQuestion, BarChart3, Activity, Download, Sun, Moon, Camera, X, Lock, FileText, Info, Briefcase, Users } from 'lucide-react'
+import { Zap, ArrowLeft, Star, Trophy, Flame, Award, CheckCircle, BookOpen, Terminal, FileQuestion, BarChart3, Activity, Download, Sun, Moon, Camera, X, Lock, FileText, Info, Briefcase, Users, Bug, GitBranch, Layers, Globe, GraduationCap, Shield } from 'lucide-react'
 import { getMyCommunity, type CommunityScenario } from '../api/community'
 import { showToast } from '../components/Toast'
 import { updateAvatar, toggleOpenToWork, updateProfile, getOwnProfile } from '../api/user'
 
 function getLevel(xp: number) { return Math.floor(xp / 500) + 1 }
 function getLevelProgress(xp: number) { return (xp % 500) / 500 * 100 }
+
+const ICON_MAP: Record<string, any> = {
+  star: Star,
+  flame: Flame,
+  trophy: Trophy,
+  shield: Shield,
+  award: Award,
+  check: CheckCircle,
+  terminal: Terminal,
+  'git-branch': GitBranch,
+  bug: Bug,
+  layers: Layers,
+  globe: Globe,
+  'check-circle': CheckCircle,
+  'graduation-cap': GraduationCap,
+}
+
+function renderBadgeIcon(icon: string, unlocked: boolean) {
+  const Icon = ICON_MAP[icon]
+  if (Icon) return <Icon size={18} color={unlocked ? 'var(--yellow)' : undefined} />
+  return <span style={{ fontSize: '1.125rem' }}>{unlocked ? '🏅' : '🔒'}</span>
+}
 
 export default function Profile() {
   const navigate = useNavigate()
@@ -423,12 +445,8 @@ export default function Profile() {
           ) : (
             <div className="badges-row">
               {stats.achievements.map((a: any, i: number) => (
-                <div key={i} className={`badge-item ${a.unlocked ? '' : 'locked'}`} title={a.label}>
-                  {a.icon === 'star' ? <Star size={18} color={a.unlocked ? 'var(--yellow)' : undefined} /> :
-                   a.icon === 'flame' ? <Flame size={18} color={a.unlocked ? 'var(--orange)' : undefined} /> :
-                   a.icon === 'trophy' ? <Trophy size={18} color={a.unlocked ? 'var(--yellow)' : undefined} /> :
-                   a.icon === 'shield' ? <Zap size={18} color={a.unlocked ? 'var(--blue)' : undefined} /> :
-                   <Award size={18} />}
+                <div key={i} className={`badge-item ${a.unlocked ? '' : 'locked'}`} title={a.desc || a.label}>
+                  {renderBadgeIcon(a.icon, a.unlocked)}
                 </div>
               ))}
             </div>

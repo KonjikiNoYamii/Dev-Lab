@@ -1,8 +1,10 @@
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { Zap, Loader2 } from 'lucide-react'
+import { useAuth } from '../api/auth'
 
 export default function Register() {
+  const { login } = useAuth()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -20,11 +22,13 @@ export default function Register() {
     const res = await fetch('/api/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
       body: JSON.stringify({ name, email, password }),
     })
+    const data = await res.json()
     setSubmitting(false)
-    if (res.ok) navigate('/dashboard')
-    else { const d = await res.json(); setError(d.error) }
+    if (res.ok) { login(data.user); navigate('/dashboard') }
+    else { setError(data.error) }
   }
 
   return (

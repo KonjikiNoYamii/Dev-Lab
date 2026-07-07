@@ -51,7 +51,7 @@ export default function CommunityDetail() {
   // Assign to user
   const [assignEmail, setAssignEmail] = useState('')
   const [assigning, setAssigning] = useState(false)
-  const [userSuggestions, setUserSuggestions] = useState<Array<{ id: string; name: string; email: string; avatar: string }>>([])
+  const [userSuggestions, setUserSuggestions] = useState<Array<{ id: string; name: string; avatar: string }>>([])
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [searchingUsers, setSearchingUsers] = useState(false)
   const assignSearchRef = useRef<HTMLDivElement>(null)
@@ -418,7 +418,6 @@ export default function CommunityDetail() {
                             </div>
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ fontWeight: 500, fontSize: '0.8125rem' }}>{u.name}</div>
-                              <div style={{ fontSize: '0.6875rem', color: 'var(--muted)' }}>{u.email}</div>
                             </div>
                             <UserPlus size={14} color="var(--muted)" style={{ flexShrink: 0 }} />
                           </div>
