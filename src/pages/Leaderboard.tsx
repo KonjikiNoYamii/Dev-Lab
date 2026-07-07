@@ -1,6 +1,6 @@
 import { useEffect, useState, createElement } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Trophy, Medal, ArrowLeft, Zap, Star, BarChart3, Users, Shield, Globe, Settings, Award, Sun, Moon } from 'lucide-react'
+import { Trophy, Medal, ArrowLeft, Zap, Star, BarChart3, Users, Shield, Globe, Settings, Award, Sun, Moon, User } from 'lucide-react'
 import { useAuth } from '../api/auth'
 import { api } from '../api/auth'
 import { useTheme } from '../hooks/useTheme'
@@ -48,6 +48,8 @@ export default function Leaderboard() {
 
   const top10 = activeTrack ? trackData?.top10 || [] : global?.top10 || []
   const rank = activeTrack ? trackData?.rank || 0 : global?.rank || 0
+  const total = activeTrack ? trackData?.total || 0 : global?.total || 0
+  const currentUserEntry = activeTrack ? trackData?.currentUser : global?.currentUser
 
   const iconMap: Record<string, typeof Settings> = { devops: Settings, networking: Globe, security: Shield, fundamentals: Award }
 
@@ -71,7 +73,7 @@ export default function Leaderboard() {
       <div className="container narrow">
         <div className="activity-section" style={{ marginTop: '1.5rem' }}>
           <h3><Trophy size={16} /> Papan Peringkat</h3>
-          <p className="subtitle">Rank #{rank} dari {global?.total || 0} pengguna</p>
+          <p className="subtitle">Rank #{rank} dari {total} pengguna</p>
         </div>
 
         <div className="leaderboard-tabs">
@@ -129,6 +131,19 @@ export default function Leaderboard() {
               <div className="empty-icon"><Users size={24} /></div>
               <h3>Belum ada data</h3>
               <p>Mulai belajar untuk muncul di papan peringkat!</p>
+            </div>
+          )}
+          {rank > 10 && currentUserEntry && (
+            <div className="leaderboard-row current-user">
+              <div className="leaderboard-rank">#{rank}</div>
+              <div className="leaderboard-info">
+                <div className="leaderboard-avatar">
+                  {currentUserEntry.avatar ? <img src={currentUserEntry.avatar} alt="" /> : <User size={18} />}
+                </div>
+                <div className="leaderboard-name">{currentUserEntry.name} <span className="you-badge">(kamu)</span></div>
+              </div>
+              <div className="leaderboard-completed">{currentUserEntry.completed} selesai</div>
+              <div className="leaderboard-xp">{currentUserEntry.xp} XP</div>
             </div>
           )}
         </div>
