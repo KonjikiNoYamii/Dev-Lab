@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../api/auth'
 import { useTheme } from '../hooks/useTheme'
 import { showToast } from '../components/Toast'
-import { BookOpen, CheckCircle, Flame, Star, Trophy, Zap, Activity, Award, BarChart3, Shield, Globe, Settings, Terminal, Play, X, Search, Sun, Moon, Share2, Clock, Link2, Users, FileQuestion, Sparkles, Briefcase, ArrowRight, Eye, Heart } from 'lucide-react'
+import PlacementDialog from '../components/PlacementDialog'
+import { BookOpen, CheckCircle, Flame, Star, Trophy, Zap, Activity, Award, BarChart3, Shield, Globe, Settings, Terminal, Play, X, Search, Sun, Moon, Share2, Clock, Link2, Users, FileQuestion, Sparkles, Briefcase, ArrowRight, Eye, Heart, AlertTriangle, Snowflake, ShoppingCart, Bug, GitBranch, Layers, GraduationCap } from 'lucide-react'
 import { markOnboarded } from '../api/user'
 import { getTrendingCommunity, type CommunityScenario } from '../api/community'
 type Track = { id: string; slug: string; name: string; desc: string; icon: string; totalScenarios: number; completedScenarios: number }
@@ -17,6 +18,8 @@ const questLabels: Record<string, string> = {
   complete_quizzes: 'Selesaikan Kuis',
   complete_lessons: 'Baca Materi',
   streak_maintain: 'Pertahankan Streak',
+  complete_scenario: 'Selesaikan 1 Skenario',
+  debug_streak: 'Perbaiki Bug Tanpa Hint',
 }
 
 const questIcons: Record<string, typeof Terminal> = {
@@ -25,6 +28,8 @@ const questIcons: Record<string, typeof Terminal> = {
   complete_quizzes: Star,
   complete_lessons: BookOpen,
   streak_maintain: Flame,
+  complete_scenario: Play,
+  debug_streak: Bug,
 }
 
 function getLevel(xp: number) { return Math.floor(xp / 500) + 1 }
@@ -38,6 +43,12 @@ function getLevelTitle(level: number) {
 }
 
 const trackIcons: Record<string, typeof Settings> = { devops: Settings, networking: Globe, security: Shield, fundamentals: Terminal }
+
+const ICON_MAP: Record<string, any> = {
+  star: Star, flame: Flame, trophy: Trophy, shield: Shield, award: Award,
+  check: CheckCircle, terminal: Terminal, 'git-branch': GitBranch, bug: Bug,
+  layers: Layers, globe: Globe, 'check-circle': CheckCircle, 'graduation-cap': GraduationCap,
+}
 
 function timeAgo(dateStr: string) {
   const diff = Date.now() - new Date(dateStr).getTime()
@@ -78,6 +89,10 @@ export default function Dashboard() {
   const [activities, setActivities] = useState<Activity[]>([])
   const [totalXp, setTotalXp] = useState(0)
   const [streak, setStreak] = useState(0)
+  const [freezeTokens, setFreezeTokens] = useState(0)
+  const [frozenUsed, setFrozenUsed] = useState(0)
+  const [badges, setBadges] = useState<any[]>([])
+  const [showPlacement, setShowPlacement] = useState(false)
   const [xpHistory, setXpHistory] = useState<XpEvent[]>([])
   const [quests, setQuests] = useState<Quest[]>([])
   const [showOnboarding, setShowOnboarding] = useState(false)
@@ -101,6 +116,16 @@ export default function Dashboard() {
     window.addEventListener('avatarChanged', handleAvatarChange)
     return () => window.removeEventListener('avatarChanged', handleAvatarChange)
   }, [user])
+
+  async function buyFreeze() {
+    try {
+      const res = await fetch('/api/streak/buy-freeze', { method: 'POST' })
+      const data = await res.json()
+      if (!res.ok) { showToast(data.error || 'Gagal membeli freeze', 'error'); return }
+      setFreezeTokens(data.freezeTokens)
+      showToast(`Freeze dibeli! -${data.cost} XP`, 'success')
+    } catch { showToast('Gagal membeli freeze', 'error') }
+  }
 
   function dismissOnboarding() {
     localStorage.setItem('devlab-onboarded', 'true')
@@ -126,7 +151,19 @@ export default function Dashboard() {
       .catch(() => {})
     fetch('/api/streak')
       .then(r => r.json())
-      .then(d => setStreak(d.currentStreak || 0))
+      .then(d => {
+        setStreak(d.currentStreak || 0)
+        setFreezeTokens(d.freezeTokens ?? 0)
+        setFrozenUsed(d.frozenUsed ?? 0)
+      })
+      .catch(() => {})
+    fetch('/api/badges')
+      .then(r => r.json())
+      .then(setBadges)
+      .catch(() => {})
+    fetch('/api/placement')
+      .then(r => r.json())
+      .then(d => { if (!d.done) setShowPlacement(true) })
       .catch(() => {})
     fetch('/api/xp-history')
       .then(r => r.json())
@@ -180,6 +217,7 @@ export default function Dashboard() {
 
   return (
     <div className="page-content">
+      {showPlacement && <PlacementDialog onDone={() => setShowPlacement(false)} />}
       {showOnboarding && (
         <div className="onboarding-overlay">
           <div className="onboarding-card">
@@ -221,8 +259,12 @@ export default function Dashboard() {
           <div className="header-level">Level {level}</div>
           <span style={{ fontSize: '0.6875rem', color: 'var(--muted)', marginLeft: '-0.375rem' }}>{levelTitle}</span>
           <div className="header-xp"><Star size={14} /> {totalXp} XP</div>
-          <div className="header-streak"><Flame size={14} /> {streak}</div>
+          <div className="header-streak"><Flame size={14} /> {streak}{frozenUsed > 0 && <Snowflake size={12} style={{ marginLeft: '0.25rem', color: 'var(--blue)' }} />}</div>
+          {freezeTokens > 0 && <div className="header-freeze" title={`${freezeTokens} freeze tersisa`} style={{ fontSize: '0.6875rem', color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: '0.125rem', marginLeft: '-0.5rem' }}><Snowflake size={12} />{freezeTokens}</div>}
           <button className="btn-text" onClick={() => navigate('/terminal')} style={{ fontSize: '0.75rem' }}><Terminal size={14} /> Terminal</button>
+          <button className="btn-text" onClick={() => navigate('/playground/sql')} style={{ fontSize: '0.75rem', color: 'var(--green)' }}><Terminal size={14} /> SQL</button>
+          <button className="btn-text" onClick={() => navigate('/playground/code')} style={{ fontSize: '0.75rem', color: 'var(--purple)' }}><Terminal size={14} /> Code</button>
+          <button className="btn-text" onClick={() => navigate('/incidents')} style={{ fontSize: '0.75rem', color: 'var(--red)' }}><AlertTriangle size={14} /> Insiden</button>
           <button className="btn-text" onClick={() => navigate('/assignments')} style={{ fontSize: '0.75rem' }}><FileQuestion size={14} /> Tugas</button>
           <button className="btn-text" onClick={() => navigate('/community')} style={{ fontSize: '0.75rem' }}><Users size={14} /> Komunitas</button>
           <button className="btn-primary" onClick={() => navigate('/community/create')} style={{ width: 'auto', padding: '0.375rem 0.75rem', fontSize: '0.75rem', background: 'var(--purple-dark, #5b21b6)' }}><Zap size={14} /> Buat Konten</button>
@@ -263,79 +305,109 @@ export default function Dashboard() {
 
           {trending.length > 0 && (
             <div className="activity-section">
-              <div style={{
-                background: 'linear-gradient(135deg, rgba(255,107,53,0.08), rgba(255,165,0,0.06))',
-                border: '1px solid rgba(255,107,53,0.2)',
-                borderRadius: 'var(--radius-lg, 12px)',
-                padding: '1rem',
-                position: 'relative',
-                overflow: 'hidden',
-              }}>
-                {/* Decorative glow */}
-                <div style={{
-                  position: 'absolute', top: '-40%', right: '-10%',
-                  width: '200px', height: '200px',
-                  background: 'radial-gradient(circle, rgba(255,107,53,0.12) 0%, transparent 70%)',
-                  borderRadius: '50%', pointerEvents: 'none',
-                }} />
-                {/* Header */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+                <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <Flame size={16} color="var(--orange)" /> Trending di Komunitas
+                </h3>
+                <button className="btn-text" onClick={() => navigate('/community?sort=hot')}
+                  style={{ fontSize: '0.75rem', color: 'var(--orange, #f97316)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                  Jelajahi <ArrowRight size={12} />
+                </button>
+              </div>
+              <p style={{ margin: '-0.25rem 0 1rem', fontSize: '0.75rem', color: 'var(--muted)' }}>
+                Konten komunitas paling ramai saat ini
+              </p>
+              {(() => {
+                const s = trending[0]
+                const Icon = s.type === 'multiple-choice' ? Star : s.type === 'terminal-lab' ? Terminal : BookOpen
+                const tags: string[] = (() => {
+                  try { return JSON.parse(s.tags) } catch { return s.tags ? s.tags.split(',').map(t => t.trim()) : [] }
+                })()
+                const diffLabel: Record<string, string> = { beginner: 'Pemula', intermediate: 'Menengah', advanced: 'Lanjutan' }
+                return (
+                  <div key={s.id} onClick={() => navigate(`/community/${s.id}`)} style={{
+                    display: 'flex', gap: '1.25rem', padding: '1.25rem', borderRadius: 'var(--radius)',
+                    border: '1px solid var(--border)',
+                    background: 'linear-gradient(135deg, rgba(255,107,53,0.04), rgba(255,165,0,0.02))',
+                    cursor: 'pointer', transition: 'all 0.2s',
+                    position: 'relative', overflow: 'hidden',
+                  }}
+                    onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--orange)'; e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 4px 20px rgba(255,107,53,0.1)' }}
+                    onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'none' }}>
+                    {/* left accent */}
                     <div style={{
-                      width: '32px', height: '32px', borderRadius: '8px',
-                      background: 'linear-gradient(135deg, rgba(255,107,53,0.15), rgba(255,165,0,0.15))',
-                      border: '1px solid rgba(255,107,53,0.25)',
+                      position: 'absolute', left: 0, top: 0, bottom: 0, width: '3px',
+                      background: 'linear-gradient(180deg, var(--orange, #f97316), #ff8c00)',
+                      borderRadius: '0 2px 2px 0',
+                    }} />
+                    {/* icon */}
+                    <div style={{
+                      width: '48px', height: '48px', borderRadius: '12px', flexShrink: 0,
+                      background: s.type === 'multiple-choice' ? 'rgba(234,179,8,0.12)' : s.type === 'terminal-lab' ? 'rgba(16,185,129,0.12)' : 'rgba(59,130,246,0.12)',
+                      border: `1px solid ${s.type === 'multiple-choice' ? 'rgba(234,179,8,0.2)' : s.type === 'terminal-lab' ? 'rgba(16,185,129,0.2)' : 'rgba(59,130,246,0.2)'}`,
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
                     }}>
-                      <Flame size={16} color="var(--orange, #f97316)" />
+                      <Icon size={22} color={s.type === 'multiple-choice' ? 'var(--yellow)' : s.type === 'terminal-lab' ? 'var(--green)' : 'var(--blue-bright)'} />
                     </div>
-                    <h3 style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700 }}>Trending di Komunitas</h3>
-                  </div>
-                  <button className="btn-text" onClick={() => navigate('/community?sort=hot')}
-                    style={{ fontSize: '0.75rem', color: 'var(--orange, #f97316)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                    Jelajahi <ArrowRight size={12} />
-                  </button>
-                </div>
-                <p style={{ margin: '-0.5rem 0 1rem', fontSize: '0.75rem', color: 'var(--muted)' }}>
-                  Konten buatan komunitas yang paling ramai saat ini — berdasarkan interaksi terbaru
-                </p>
-                {/* Grid of cards */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '0.75rem' }}>
-                  {trending.map(s => {
-                    const Icon = s.type === 'multiple-choice' ? Star : s.type === 'terminal-lab' ? Terminal : BookOpen
-                    return (
-                      <div key={s.id} onClick={() => navigate(`/community/${s.id}`)} style={{
-                        padding: '0.875rem', borderRadius: 'var(--radius-md, 8px)',
-                        border: '1px solid var(--border)', cursor: 'pointer',
-                        background: 'var(--card-bg, var(--bg))',
-                        transition: 'all 0.2s',
-                      }}
-                        onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--orange, #f97316)'; e.currentTarget.style.transform = 'translateY(-2px)' }}
-                        onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.transform = 'none' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem', marginBottom: '0.5rem' }}>
-                          <div style={{
-                            width: '22px', height: '22px', borderRadius: '5px',
-                            background: s.type === 'multiple-choice' ? 'rgba(234,179,8,0.12)' : s.type === 'terminal-lab' ? 'rgba(16,185,129,0.12)' : 'rgba(59,130,246,0.12)',
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    {/* content */}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.375rem', flexWrap: 'wrap' }}>
+                        <span style={{
+                          fontSize: '0.625rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em',
+                          color: s.type === 'multiple-choice' ? 'var(--yellow)' : s.type === 'terminal-lab' ? 'var(--green)' : 'var(--blue-bright)',
+                        }}>
+                          {s.type === 'multiple-choice' ? 'Kuis' : s.type === 'terminal-lab' ? 'Lab' : 'Materi'}
+                        </span>
+                        {s.difficulty && s.difficulty !== 'beginner' && (
+                          <span style={{
+                            fontSize: '0.625rem', fontWeight: 600, padding: '0.125rem 0.375rem', borderRadius: '4px',
+                            background: s.difficulty === 'advanced' ? 'rgba(239,68,68,0.1)' : 'rgba(249,115,22,0.1)',
+                            color: s.difficulty === 'advanced' ? 'var(--red)' : 'var(--orange)',
                           }}>
-                            <Icon size={12} color={s.type === 'multiple-choice' ? 'var(--yellow)' : s.type === 'terminal-lab' ? 'var(--green)' : 'var(--blue-bright)'} />
-                          </div>
-                          <span style={{ fontSize: '0.625rem', color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 600 }}>
-                            {s.type === 'multiple-choice' ? 'Kuis' : s.type === 'terminal-lab' ? 'Lab' : 'Materi'}
+                            {diffLabel[s.difficulty] || s.difficulty}
                           </span>
-                        </div>
-                        <h4 style={{ margin: '0 0 0.25rem', fontSize: '0.8125rem', fontWeight: 700, lineHeight: 1.3 }}>{s.title}</h4>
-                        <p style={{ margin: '0 0 0.5rem', fontSize: '0.6875rem', color: 'var(--muted)', lineHeight: 1.4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{s.desc}</p>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.625rem', color: 'var(--muted)' }}>
-                          <span style={{ fontWeight: 600, color: 'var(--fg)' }}>{s.user.name}</span>
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><Eye size={10} /> {s.viewCount}</span>
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><Heart size={10} /> {s.likeCount}</span>
-                        </div>
+                        )}
+                        <span style={{
+                          fontSize: '0.625rem', fontWeight: 700, padding: '0.125rem 0.375rem', borderRadius: '4px',
+                          background: 'rgba(255,107,53,0.12)', color: 'var(--orange)',
+                        }}>
+                          TERPOPULER
+                        </span>
                       </div>
-                    )
-                  })}
-                </div>
-              </div>
+                      <h4 style={{ margin: '0 0 0.25rem', fontSize: '1rem', fontWeight: 700, lineHeight: 1.3 }}>{s.title}</h4>
+                      <p style={{ margin: '0 0 0.75rem', fontSize: '0.8125rem', color: 'var(--muted)', lineHeight: 1.5 }}>{s.desc}</p>
+                      {tags.length > 0 && (
+                        <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap', marginBottom: '0.75rem' }}>
+                          {tags.slice(0, 4).map(t => (
+                            <span key={t} style={{
+                              fontSize: '0.625rem', padding: '0.125rem 0.375rem', borderRadius: '4px',
+                              background: 'rgba(59,130,246,0.08)', color: 'var(--blue-bright)',
+                            }}>
+                              #{t}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '0.6875rem', color: 'var(--muted)', flexWrap: 'wrap' }}>
+                        <span style={{ fontWeight: 600, color: 'var(--fg)' }}>{s.user.name}</span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><Eye size={11} /> {s.viewCount} dilihat</span>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}><Heart size={11} /> {s.likeCount} suka</span>
+                        {s.aiEvaluated && (
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: 'var(--purple)' }}>
+                            <Star size={11} /> Skor AI: {s.aiScore}
+                          </span>
+                        )}
+                        <span style={{ fontSize: '0.625rem', color: 'var(--muted)' }}>
+                          +{s.xpReward} XP
+                        </span>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                      <ArrowRight size={18} color="var(--muted)" />
+                    </div>
+                  </div>
+                )
+              })()}
             </div>
           )}
 
@@ -363,10 +435,13 @@ export default function Dashboard() {
               <div className="stat-value">{total}</div>
               <div className="stat-label">Total Skenario</div>
             </div>
-            <div className="stat-card">
+            <div className="stat-card" style={{ position: 'relative' }}>
               <Flame size={20} color="var(--orange)" style={{ margin: '0 auto 0.375rem' }} />
-              <div className="stat-value">{streak}</div>
+              <div className="stat-value">{streak}{frozenUsed > 0 && <Snowflake size={14} style={{ marginLeft: '0.25rem', color: 'var(--blue)', verticalAlign: 'middle' }} />}</div>
               <div className="stat-label">Streak (hari)</div>
+              <button className="btn-text" onClick={buyFreeze} style={{ fontSize: '0.625rem', padding: '0.25rem 0.5rem', marginTop: '0.375rem', color: 'var(--muted)' }}>
+                <ShoppingCart size={10} /> Beli Freeze
+              </button>
             </div>
             <div className="stat-card">
               <Star size={20} color="var(--yellow)" style={{ margin: '0 auto 0.375rem' }} />
@@ -511,7 +586,7 @@ export default function Dashboard() {
 
           <div className="activity-section">
             <h3><Award size={16} /> Pencapaian</h3>
-            {completed === 0 && totalXp === 0 ? (
+            {badges.length === 0 && completed === 0 && totalXp === 0 ? (
               <div className="empty-state small">
                 <div className="empty-icon"><Award size={24} /></div>
                 <h3>Belum ada pencapaian</h3>
@@ -519,38 +594,21 @@ export default function Dashboard() {
               </div>
             ) : (
               <div className="badges-row">
-                <div className="badge-wrap">
-                  <div className={`badge-item ${completed > 0 ? 'badge-unlock' : 'locked'}`} title="Pertama Selesai"><CheckCircle size={18} color={completed > 0 ? 'var(--green)' : undefined} /></div>
-                  {completed === 0 && <span className="badge-progress">0/1 lab</span>}
-                </div>
-                <div className="badge-wrap">
-                  <div className={`badge-item ${streak >= 3 ? 'badge-unlock' : 'locked'}`} title="Streak 3 Hari"><Flame size={18} color={streak >= 3 ? 'var(--orange)' : undefined} /></div>
-                  {streak < 3 && <span className="badge-progress">{streak}/3 streak</span>}
-                </div>
-                <div className="badge-wrap">
-                  <div className="badge-item locked" title="Streak 7 Hari"><Flame size={18} /></div>
-                  <span className="badge-progress">{streak}/7 streak</span>
-                </div>
-                <div className="badge-wrap">
-                  <div className={`badge-item ${completed > 0 ? 'badge-unlock' : 'locked'}`} title="DevOps Beginner"><Settings size={18} color={completed > 0 ? 'var(--blue)' : undefined} /></div>
-                  {completed === 0 && <span className="badge-progress">0/1 lab</span>}
-                </div>
-                <div className="badge-wrap">
-                  <div className="badge-item locked" title="Networking Beginner"><Globe size={18} /></div>
-                  <span className="badge-progress">0/1 lab</span>
-                </div>
-                <div className="badge-wrap">
-                  <div className="badge-item locked" title="Security Beginner"><Shield size={18} /></div>
-                  <span className="badge-progress">0/1 lab</span>
-                </div>
-                <div className="badge-wrap">
-                  <div className={`badge-item ${totalXp >= 100 ? 'badge-unlock' : 'locked'}`} title="100 XP"><Star size={18} color={totalXp >= 100 ? 'var(--yellow)' : undefined} /></div>
-                  {totalXp < 100 && <span className="badge-progress">{totalXp}/100 XP</span>}
-                </div>
-                <div className="badge-wrap">
-                  <div className={`badge-item ${totalXp >= 500 ? 'badge-unlock' : 'locked'}`} title="500 XP"><Trophy size={18} color={totalXp >= 500 ? 'var(--yellow)' : undefined} /></div>
-                  {totalXp < 500 && <span className="badge-progress">{totalXp}/500 XP</span>}
-                </div>
+                {badges.map((b: any) => {
+                  const Icon = ICON_MAP[b.icon]
+                  const progress = b.slug === 'streak_3' ? `${streak}/3` :
+                    b.slug === 'streak_7' ? `${streak}/7` :
+                    b.slug.startsWith('xp_') ? `${totalXp}/${b.slug.split('_')[1]} XP` :
+                    ''
+                  return (
+                    <div className="badge-wrap" key={b.slug}>
+                      <div className={`badge-item ${b.unlocked ? 'badge-unlock' : 'locked'}`} title={b.desc || b.label}>
+                        {Icon ? <Icon size={18} color={b.unlocked ? 'var(--yellow)' : undefined} /> : <span style={{ fontSize: '1.125rem' }}>{b.unlocked ? '🏅' : '🔒'}</span>}
+                      </div>
+                      {!b.unlocked && progress && <span className="badge-progress">{progress}</span>}
+                    </div>
+                  )
+                })}
               </div>
             )}
           </div>

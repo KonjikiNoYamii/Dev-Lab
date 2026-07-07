@@ -530,6 +530,76 @@ a:hover { text-decoration: underline; }
   flex-shrink: 0;
 }
 .scenario-check.done { background: var(--green); border-color: var(--green); color: white; }
+.scenario-check.resume { border-color: var(--orange); background: rgba(249, 115, 22, 0.1); color: var(--orange); }
+
+.scenario-item.in-progress {
+  background: rgba(249, 115, 22, 0.04);
+  border: 1px solid rgba(249, 115, 22, 0.2);
+  border-radius: var(--radius-sm);
+  margin: -0.0625rem 0;
+}
+.scenario-item.in-progress:hover { background: rgba(249, 115, 22, 0.08); }
+
+.resume-badge {
+  font-size: 0.6875rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(249, 115, 22, 0.15);
+  color: var(--orange);
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.resume-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.875rem 1.25rem;
+  margin-bottom: 1rem;
+  background: rgba(249, 115, 22, 0.08);
+  border: 1px solid rgba(249, 115, 22, 0.25);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.resume-banner:hover { background: rgba(249, 115, 22, 0.12); }
+
+.resume-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  flex: 1;
+}
+.resume-banner-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: rgba(249, 115, 22, 0.15);
+  color: var(--orange);
+  flex-shrink: 0;
+}
+.resume-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.resume-banner-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.resume-banner-sub {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
 
 /* ===== LESSON VIEW ===== */
 .lesson-section { margin-bottom: 1.5rem; }
@@ -1649,6 +1719,11 @@ a:hover { text-decoration: underline; }
   50%  { transform: scale(1.04); box-shadow: 0 6px 22px rgba(59,130,246,0.5); }
   100% { transform: scale(1); box-shadow: 0 4px 16px rgba(59,130,246,0.3); }
 }
+@keyframes pulse {
+  0%   { opacity: 1; }
+  50%  { opacity: 0.5; }
+  100% { opacity: 1; }
+}
 @keyframes fadeIn {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -2714,6 +2789,56 @@ a:hover { text-decoration: underline; }
 .cli-output { padding: 0.625rem 0.75rem; background: var(--terminal-bg); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--green); font-family: monospace; font-size: 0.75rem; line-height: 1.5; white-space: pre-wrap; word-break: break-all; max-height: 200px; overflow: auto; }
 .cli-tips { margin-top: 0.5rem; font-size: 0.6875rem; color: var(--muted); line-height: 1.4; }
 .cli-tips code { background: var(--surface-2); padding: 0.0625rem 0.25rem; border-radius: 3px; font-size: 0.6875rem; }
+
+/* ── Placement Dialog ── */
+.placement-overlay {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(0,0,0,0.7);
+  display: flex; align-items: center; justify-content: center;
+  padding: 1rem;
+}
+.placement-modal {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 2rem;
+  max-width: 480px; width: 100%;
+  text-align: center;
+}
+.placement-step {
+  font-size: 0.75rem; color: var(--muted); margin-bottom: 1rem;
+}
+.placement-modal h2 {
+  font-size: 1.125rem; font-weight: 600; margin-bottom: 1.5rem;
+  line-height: 1.4;
+}
+.placement-options {
+  display: flex; flex-direction: column; gap: 0.5rem;
+}
+.placement-option {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 0.75rem 1rem;
+  color: var(--fg); font-size: 0.875rem; cursor: pointer;
+  transition: all 0.15s; text-align: left;
+}
+.placement-option:hover { border-color: var(--accent); background: var(--surface-2); }
+.placement-icon {
+  margin-bottom: 1rem; color: var(--yellow);
+}
+.placement-message {
+  font-size: 0.9375rem; line-height: 1.6; color: var(--fg);
+  margin-bottom: 1rem;
+}
+.placement-goal {
+  font-size: 0.8125rem; color: var(--muted); font-style: italic;
+  margin-bottom: 1.5rem;
+}
+.placement-banner {
+  display: flex; align-items: center; gap: 0.625rem;
+  background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.25);
+  border-radius: var(--radius-sm); padding: 0.625rem 0.875rem;
+  margin-bottom: 1rem; font-size: 0.8125rem; color: var(--fg);
+  line-height: 1.5;
+}
+.placement-banner strong { color: var(--blue-bright); }
 @media (max-width: 768px) {
   .fm-explorer { max-height: 300px; }
 }

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { ThemeProvider } from './hooks/useTheme'
+import { AuthProvider, useAuth } from './api/auth'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Dashboard from './pages/Dashboard'
@@ -23,9 +24,12 @@ import JobDetail from './pages/JobDetail'
 import MyApplications from './pages/MyApplications'
 import ExamRegister from './pages/ExamRegister'
 import ExamSession from './pages/ExamSession'
+import Incidents from './pages/Incidents'
+import IncidentArena from './pages/IncidentArena'
+import SQLPlayground from './pages/SQLPlayground'
+import CodePlayground from './pages/CodePlayground'
 import ToastContainer from './components/Toast'
 import SearchModal from './components/SearchModal'
-import { useAuth } from './api/auth'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
@@ -75,6 +79,10 @@ function AppContent() {
         <Route path="/profile/applications" element={<ProtectedRoute><MyApplications /></ProtectedRoute>} />
         <Route path="/exam/join/:token" element={<ExamRegister />} />
         <Route path="/exam/session/:candidateId" element={<ProtectedRoute><ExamSession /></ProtectedRoute>} />
+        <Route path="/incidents" element={<ProtectedRoute><Incidents /></ProtectedRoute>} />
+        <Route path="/incidents/:slug" element={<ProtectedRoute><IncidentArena /></ProtectedRoute>} />
+        <Route path="/playground/sql" element={<ProtectedRoute><SQLPlayground /></ProtectedRoute>} />
+        <Route path="/playground/code" element={<ProtectedRoute><CodePlayground /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
       <ToastContainer />
@@ -86,7 +94,9 @@ function AppContent() {
 export default function App() {
   return (
     <ThemeProvider>
-      <AppContent />
+      <AuthProvider>
+        <AppContent />
+      </AuthProvider>
     </ThemeProvider>
   )
 }
