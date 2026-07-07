@@ -73,3 +73,11 @@ export async function chatWithAI(scenarioId: string, message: string): Promise<{
     body: JSON.stringify({ scenarioId, message }),
   })
 }
+
+export async function submitQuiz(scenarioId: string, answers: number[]): Promise<{ score: number; results: Record<number, boolean>; correctCount: number; total: number }> {
+  return api(`/api/lab/${scenarioId}/submit-quiz`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ answers }),
+  })
+}

@@ -4,7 +4,7 @@ import { BookOpen, Terminal, FileQuestion, Award, Zap, ArrowLeft, CheckCircle, B
 import StepGuide from '../components/StepGuide'
 import Comments from '../components/Comments'
 import AIChat from '../components/AIChat'
-import { LabSession, ExecResult, getLabSession, execCommand, resetLab, goToStep } from '../api/lab'
+import { LabSession, ExecResult, getLabSession, execCommand, resetLab, goToStep, submitQuiz } from '../api/lab'
 import { showToast, triggerConfetti } from '../components/Toast'
 import { useSound } from '../hooks/useSound'
 import { highlightGlossaryTerms } from '../data/glossary'
@@ -130,8 +130,8 @@ export default function Lab() {
 
   async function handleSubmitMC() {
     if (selected === null || !session || correct) return
-    const config = session.config as Config
-    const isCorrect = selected === config.correctIndex
+    const { score: serverScore } = await submitQuiz(scenarioId!, [selected])
+    const isCorrect = serverScore === 100
     setCorrect(isCorrect)
     setSubmitted(true)
     if (isCorrect) {
@@ -146,29 +146,25 @@ export default function Lab() {
 
   async function handleSubmitQuizSet() {
     if (!session) return
-    const config = session.config as Config
-    const questions = config.questions || []
-    const results: Record<number, 'correct' | 'wrong'> = {}
-    let correctCount = 0
+    const allAnswers: number[] = []
+    const questions = (session.config as Config).questions || []
     for (let i = 0; i < questions.length; i++) {
-      const ans = userAnswers[i]
-      if (ans === undefined || ans !== questions[i].correctIndex) {
-        results[i] = 'wrong'
-      } else {
-        results[i] = 'correct'
-        correctCount++
-      }
+      allAnswers.push(userAnswers[i] ?? -1)
     }
-    const score = questions.length > 0 ? Math.round((correctCount / questions.length) * 100) : 0
+    const { score: serverScore, results: serverResults, correctCount } = await submitQuiz(scenarioId!, allAnswers)
+    const results: Record<number, 'correct' | 'wrong'> = {}
+    for (const [idx, correct] of Object.entries(serverResults)) {
+      results[Number(idx)] = correct ? 'correct' : 'wrong'
+    }
     setQuizResults(results)
     setAllSubmitted(true)
-    await fetch('/api/progress', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenarioId, score }) })
+    await fetch('/api/progress', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenarioId, score: serverScore }) })
     if (correctCount === questions.length) {
       setAllCorrect(true)
-      setFeedbackMsg(`Semua benar! Skor ${score}/100! +${session.xpReward} XP`)
+      setFeedbackMsg(`Semua benar! Skor ${serverScore}/100! +${session.xpReward} XP`)
       showToast(`Semua benar! +${session.xpReward} XP`, 'xp', session.xpReward, 'quizCorrect')
     } else {
-      setFeedbackMsg(`Skor: ${score}/100. ${questions.length - correctCount} jawaban belum tepat, coba lagi.`)
+      setFeedbackMsg(`Skor: ${serverScore}/100. ${questions.length - correctCount} jawaban belum tepat, coba lagi.`)
       showToast('Ada yang salah, coba lagi', 'info', undefined, 'quizWrong')
     }
   }

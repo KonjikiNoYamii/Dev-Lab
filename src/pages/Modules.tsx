@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import { BookOpen, Terminal, FileQuestion, Award, CheckCircle, ChevronRight, ChevronDown, Zap, BarChart3, ArrowLeft, Play, Loader2, Sun, Moon } from 'lucide-react'
+import { BookOpen, Terminal, FileQuestion, Award, CheckCircle, ChevronRight, ChevronDown, Zap, BarChart3, ArrowLeft, Play, Loader2, Sun, Moon, RefreshCw, Lightbulb } from 'lucide-react'
 import { useTheme } from '../hooks/useTheme'
 
-type Scenario = { id: string; title: string; desc: string; order: number; type: string; xpReward: number; completed: boolean; attempts: number; difficulty?: string }
+type Scenario = { id: string; title: string; desc: string; order: number; type: string; xpReward: number; completed: boolean; attempts: number; difficulty?: string; inProgress?: boolean }
 type Module = { id: string; title: string; desc: string; order: number; xpReward: number; totalScenarios: number; completedScenarios: number; scenarios: Scenario[] }
 
 function typeIcon(type: string) {
@@ -45,7 +45,7 @@ export default function Modules() {
   const navigate = useNavigate()
   const location = useLocation()
   const { theme, toggle: toggleTheme } = useTheme()
-  const [track, setTrack] = useState<{ name: string; icon: string; modules: Module[] } | null>(null)
+  const [track, setTrack] = useState<{ name: string; icon: string; modules: Module[]; placement?: { done: boolean; recommendedModule: number; answers: any } } | null>(null)
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [scrollToModule, setScrollToModule] = useState<string | null>(null)
   const [filterType, setFilterType] = useState<string>('all')
@@ -101,6 +101,12 @@ export default function Modules() {
 
   function findNextScenario() {
     if (!track) return null
+    // Prefer in-progress scenario first
+    for (const mod of track.modules) {
+      const resume = mod.scenarios.find(s => s.inProgress)
+      if (resume) return resume
+    }
+    // Fallback to first incomplete
     for (const mod of track.modules) {
       const next = mod.scenarios.find(s => !s.completed)
       if (next) return next
@@ -113,6 +119,14 @@ export default function Modules() {
   }
 
   const nextScenario = findNextScenario()
+  const resumedScenario = (() => {
+    if (!track) return null
+    for (const mod of track.modules) {
+      const s = mod.scenarios.find(s => s.inProgress)
+      if (s) return s
+    }
+    return null
+  })()
 
   // Count scenarios by type for filter
   const allScenarios = track.modules.flatMap(m => m.scenarios)
@@ -177,6 +191,21 @@ export default function Modules() {
           )}
         </div>
 
+        {resumedScenario && (
+          <div className="resume-banner" onClick={() => navigate(`/lab/${resumedScenario.id}`)}>
+            <div className="resume-banner-left">
+              <div className="resume-banner-icon"><RefreshCw size={16} /></div>
+              <div className="resume-banner-text">
+                <span className="resume-banner-title">{resumedScenario.title}</span>
+                <span className="resume-banner-sub">Sedang dikerjakan — lanjutkan?</span>
+              </div>
+            </div>
+            <button className="btn-primary btn-resume" onClick={(e) => { e.stopPropagation(); navigate(`/lab/${resumedScenario.id}`) }} style={{ width: 'auto' }}>
+              <Play size={14} /> Lanjutkan
+            </button>
+          </div>
+        )}
+
         <div className="xp-bar-container" style={{ marginBottom: '1.5rem' }}>
           <div className="xp-bar-header">
             <span className="label"><BarChart3 size={14} /> Progress Track</span>
@@ -186,6 +215,13 @@ export default function Modules() {
             <div className="xp-bar-fill" style={{ width: `${overallPct}%` }} />
           </div>
         </div>
+
+        {track.placement?.done && track.placement.recommendedModule > 1 && (
+          <div className="placement-banner">
+            <Lightbulb size={16} />
+            <span>Berdasarkan tes diagnostik, Anda bisa mulai dari <strong>Modul {track.placement.recommendedModule}</strong>. Modul sebelumnya tetap bisa diakses kapan saja.</span>
+          </div>
+        )}
 
         <div className="filter-bar">
           <div className={`filter-btn ${filterType === 'all' ? 'active' : ''}`} onClick={() => setFilterType('all')}>
@@ -241,7 +277,7 @@ export default function Modules() {
                       .slice(0, track.modules.indexOf(mod))
                       .some(m2 => m2.scenarios.some(s2 => !s2.completed))
                     return (
-                      <div key={s.id} className={`scenario-item ${s.completed ? 'completed' : ''} ${isNext ? 'scenario-next' : ''}`}
+                      <div key={s.id} className={`scenario-item ${s.completed ? 'completed' : ''} ${s.inProgress ? 'in-progress' : ''} ${isNext ? 'scenario-next' : ''}`}
                         onClick={() => navigate(`/lab/${s.id}`)}>
                         <div className="scenario-type-icon">{typeIcon(s.type)}</div>
                         <div className="scenario-info">
@@ -252,11 +288,12 @@ export default function Modules() {
                               <span className={`difficulty-badge ${s.difficulty}`}>{difficultyLabel(s.difficulty)}</span>
                             )}
                             {s.attempts > 0 && <span>{s.attempts}x coba</span>}
+                            {s.inProgress && <span className="resume-badge">Lanjutkan</span>}
                           </div>
                         </div>
                         <div className="scenario-xp">+{s.xpReward} XP</div>
-                        <div className={`scenario-check ${s.completed ? 'done' : ''}`}>
-                          {s.completed ? <CheckCircle size={14} /> : isNext ? <Play size={12} /> : null}
+                        <div className={`scenario-check ${s.completed ? 'done' : ''} ${s.inProgress ? 'resume' : ''}`}>
+                          {s.completed ? <CheckCircle size={14} /> : s.inProgress ? <Play size={12} /> : isNext ? <Play size={12} /> : null}
                         </div>
                       </div>
                     )
